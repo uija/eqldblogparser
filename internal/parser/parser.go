@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/uija/eqldblogparser/internal/event"
-	"github.com/uija/eqldblogparser/internal/parser/rules"
 )
 
 const eqTimestampLayout = "Mon Jan 02 15:04:05 2006"
@@ -25,15 +24,13 @@ type Parser struct {
 }
 
 func Create() *Parser {
-	parser := Parser{
+	parser := &Parser{
 		Rules:   make([]Rule, 0),
 		Events:  make([]event.Event, 0),
-		Context: &event.Context{},
+		Context: &event.Context{CurrentLevel: 1},
 	}
-	parser.Rules = append(parser.Rules, rules.CreateZoneEnteredRule())
-	parser.Rules = append(parser.Rules, rules.CreateHealingReceivedRule())
-	parser.Rules = append(parser.Rules, rules.CreateDamageDoneRule())
-	return &parser
+	prepareRules(parser)
+	return parser
 }
 func (p *Parser) ExtractTime(line string) (bool, time.Time) {
 	if len(line) < 27 || line[0] != '[' {
@@ -110,5 +107,6 @@ func (p *Parser) HandleLine(line string) (event.Event, bool, error) {
 			return event, success, nil
 		}
 	}
+	//log.Println(line)
 	return event.Event{}, false, nil
 }

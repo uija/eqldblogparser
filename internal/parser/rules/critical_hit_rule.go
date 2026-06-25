@@ -1,0 +1,35 @@
+package rules
+
+import (
+	"regexp"
+
+	"github.com/uija/eqldblogparser/internal/event"
+)
+
+type CriticalHitRule struct{}
+
+var criticalHitRuleRegExp = regexp.MustCompile(`^(.+?) scores a critical hit! \((\d+)\)$`)
+
+func CreateCriticalHitRule() *CriticalHitRule {
+	return &CriticalHitRule{}
+}
+
+func (r *CriticalHitRule) Name() string {
+	return string(event.TypeCriticalHit)
+}
+func (r *CriticalHitRule) Parse(line string, ctx *event.Context) (bool, event.Event) {
+	matches := criticalHitRuleRegExp.FindStringSubmatch(line)
+	if matches == nil {
+		return false, event.Empty()
+	}
+	if len(matches) < 3 {
+		return false, event.Empty()
+	}
+	actor := matches[1]
+	if actor != ctx.CharacterName {
+		return false, event.Empty()
+	}
+	damage := matches[2]
+
+	return true, event.Create(event.TypeCriticalHit, map[string]any{"actor": actor, "damage": damage})
+}
