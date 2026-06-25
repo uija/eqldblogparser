@@ -51,8 +51,25 @@ func (p *Parser) ExtractTime(line string) (bool, time.Time) {
 	}
 	return true, t
 }
+func (p *Parser) ParseFileName(filepath string) {
+	log.Printf("Filepath: %s", filepath)
+	start := strings.Index(filepath, "eqlog_")
+	if start == -1 {
+		return
+	}
+	data := filepath[start+6:]
+	end := strings.IndexByte(data, '.')
+	if end == -1 {
+		return
+	}
+	data = data[:end]
+	values := strings.Split(data, "_")
+	p.Context.CharacterName = values[0]
+	p.Context.ServerName = values[1]
+}
 func (p *Parser) ParseFile(filepath string) error {
 	p.Events = make([]event.Event, 0)
+	p.ParseFileName(filepath)
 	file, err := os.OpenFile(filepath, os.O_RDONLY, 0755)
 	if err != nil {
 		return err
