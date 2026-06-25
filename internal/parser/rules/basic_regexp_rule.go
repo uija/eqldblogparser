@@ -58,9 +58,6 @@ func (r *BasicRegexpRule) Parse(line string, ctx *event.Context) (bool, event.Ev
 	if r.RegExpression == nil {
 		return false, event.Empty()
 	}
-	if len(r.Fields) == 0 {
-		return false, event.Empty()
-	}
 	matches := r.RegExpression.FindStringSubmatch(line)
 	if matches == nil {
 		return false, event.Empty()

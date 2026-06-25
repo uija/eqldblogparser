@@ -2,6 +2,7 @@ package rules
 
 import (
 	"regexp"
+	"strconv"
 
 	"github.com/uija/eqldblogparser/internal/event"
 )
@@ -29,7 +30,10 @@ func (r *CriticalHitRule) Parse(line string, ctx *event.Context) (bool, event.Ev
 	if actor != ctx.CharacterName {
 		return false, event.Empty()
 	}
-	damage := matches[2]
+	damage, err := strconv.Atoi(matches[2])
+	if err != nil {
+		return false, event.Empty()
+	}
 
 	return true, event.Create(event.TypeCriticalHit, map[string]any{"actor": actor, "damage": damage})
 }
