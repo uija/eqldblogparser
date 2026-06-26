@@ -105,6 +105,8 @@ func (p *Parser) ParseFile(filepath string) error {
 			_ = tx.Rollback()
 		}
 	}()
+	// skip the last timestamp handled
+	SkipTimestamp := p.LastTimeStamp
 
 	for scanner.Scan() {
 		line := scanner.Text()
@@ -112,7 +114,7 @@ func (p *Parser) ParseFile(filepath string) error {
 			continue
 		}
 		ok, timestamp := p.ExtractTime(line)
-		if !p.LastTimeStamp.IsZero() && p.LastTimeStamp.After(timestamp) {
+		if (!p.LastTimeStamp.IsZero() && p.LastTimeStamp.After(timestamp)) || !timestamp.After(SkipTimestamp) {
 			continue
 		}
 		end := strings.IndexByte(line, ']')
