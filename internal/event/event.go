@@ -48,12 +48,19 @@ const (
 type Event struct {
 	Type      Type
 	Timestamp time.Time
+	Sequence  int
 	Context   Context
-	Payload   map[string]any
+
+	Actor  string
+	Target string
+	Action string
+	Amount int64
+
+	Payload map[string]any
 }
 
 func Create(t Type, pl map[string]any) Event {
-	return Event{Type: t, Payload: pl}
+	return Event{Type: t, Payload: pl, Sequence: 0}
 }
 func Empty() Event {
 	return Create(TypeUndefined, make(map[string]any))

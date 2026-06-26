@@ -2,12 +2,14 @@ package parser
 
 import (
 	"bufio"
+	"database/sql"
 	"log"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/uija/eqldblogparser/internal/event"
+	"github.com/uija/eqldblogparser/internal/storage"
 )
 
 const eqTimestampLayout = "Mon Jan 02 15:04:05 2006"
@@ -18,16 +20,21 @@ type Rule interface {
 }
 
 type Parser struct {
+	Db      *sql.DB
 	Context *event.Context
 	Rules   []Rule
-	Events  []event.Event
+
+	LastTimeStamp    time.Time
+	LastTimeSequence int
 }
 
-func Create() *Parser {
+func Create(db *sql.DB) *Parser {
 	parser := &Parser{
-		Rules:   make([]Rule, 0),
-		Events:  make([]event.Event, 0),
-		Context: &event.Context{CurrentLevel: 1},
+		Db:               db,
+		Rules:            make([]Rule, 0),
+		Context:          &event.Context{CurrentLevel: 1},
+		LastTimeStamp:    time.Time{},
+		LastTimeSequence: 0,
 	}
 	prepareRules(parser)
 	return parser
@@ -64,8 +71,19 @@ func (p *Parser) ParseFileName(filepath string) {
 	p.Context.CharacterName = values[0]
 	p.Context.ServerName = values[1]
 }
+func (p *Parser) PrepareNewParse() {
+	p.LastTimeSequence = 0
+	p.LastTimeStamp = time.Time{}
+
+	lt, ls, err := storage.GetLastRowTimeAndSequence(p.Db, p.Context.CharacterName, p.Context.ServerName)
+	if err != nil {
+		log.Printf("Unable to determine last rows timestamp and sequence. %v", err)
+		return
+	}
+	p.LastTimeSequence = ls
+	p.LastTimeStamp = lt
+}
 func (p *Parser) ParseFile(filepath string) error {
-	p.Events = make([]event.Event, 0)
 	p.ParseFileName(filepath)
 	file, err := os.OpenFile(filepath, os.O_RDONLY, 0755)
 	if err != nil {
@@ -74,12 +92,29 @@ func (p *Parser) ParseFile(filepath string) error {
 	defer file.Close()
 	scanner := bufio.NewScanner(file)
 	lines := 0
+	created := 0
+
+	p.PrepareNewParse()
+	tx, err := p.Db.Begin()
+	if err != nil {
+		return err
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_ = tx.Rollback()
+		}
+	}()
+
 	for scanner.Scan() {
 		line := scanner.Text()
 		if len(line) == 0 || line[0] != '[' {
 			continue
 		}
 		ok, timestamp := p.ExtractTime(line)
+		if !p.LastTimeStamp.IsZero() && p.LastTimeStamp.After(timestamp) {
+			continue
+		}
 		end := strings.IndexByte(line, ']')
 		line = strings.TrimSpace(line[end+1:])
 		if ok {
@@ -90,14 +125,28 @@ func (p *Parser) ParseFile(filepath string) error {
 			}
 			if ok {
 				event.Timestamp = timestamp
-				p.Events = append(p.Events, event)
+				if event.Timestamp.Equal(p.LastTimeStamp) {
+					p.LastTimeSequence++
+					event.Sequence = p.LastTimeSequence
+				} else {
+					p.LastTimeStamp = event.Timestamp
+					p.LastTimeSequence = 0
+				}
+				if err := storage.InsertEvent(tx, event); err != nil {
+					return err
+				}
+				created++
 			}
 		}
 	}
 	if err := scanner.Err(); err != nil {
 		return err
 	}
-	log.Printf("Parsed %d lines of log. Extracted %d events.", lines, len(p.Events))
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	committed = true
+	log.Printf("Parsed %d lines of log. Extracted %d events.", lines, created)
 	return nil
 }
 func (p *Parser) HandleLine(line string) (event.Event, bool, error) {

@@ -12,28 +12,28 @@ func prepareRules(parser *Parser) {
 	parser.Rules = append(parser.Rules, rules.CreateBasicRegexpRule(
 		event.TypeZoneEntered, `^You have entered (.+)\.$`,
 	).AddField(
-		1, "zone", "string",
+		1, "action", "string",
 	).AddContextFunc(
-		func(ctx *event.Context, data map[string]any) {
-			if zone, ok := data["zone"].(string); ok {
-				ctx.CurrentZone = zone
+		func(ctx *event.Context, e *event.Event) {
+			if e.Action != "" {
+				ctx.CurrentZone = e.Action
 			}
 		},
 	))
 	parser.Rules = append(parser.Rules, rules.CreateBasicRegexpRule(
 		event.TypeHealReceived, `^You have been healed for (\d+) points? of damage\.$`,
 	).AddField(
-		1, "damage", "int",
+		1, "amount", "int",
 	))
 
 	parser.Rules = append(parser.Rules, rules.CreateBasicRegexpRule(
 		event.TypePlayerCombatHit, `^You ([a-zA-Z]+) (.+) for (\d+) points? of damage\.$`,
 	).AddValidatedField(
-		1, "attack", "string", func(value string) bool { return !strings.EqualFold(value, "have") },
+		1, "action", "string", func(value string) bool { return !strings.EqualFold(value, "have") },
 	).AddField(
 		2, "target", "string",
 	).AddField(
-		3, "damage", "int",
+		3, "amount", "int",
 	))
 
 	parser.Rules = append(parser.Rules, rules.CreateBasicRegexpRule(
@@ -71,9 +71,9 @@ func prepareRules(parser *Parser) {
 	).AddField(
 		1, "actor", "string",
 	).AddField(
-		2, "attack", "string",
+		2, "action", "string",
 	).AddField(
-		3, "damage", "int",
+		3, "amount", "int",
 	))
 	parser.Rules = append(parser.Rules, rules.CreateBasicRegexpRule(
 		event.TypeIncomingCombatMiss, `^(.+?) tries to ([A-Za-z]+) YOU, but misses!$`,
@@ -96,7 +96,7 @@ func prepareRules(parser *Parser) {
 	).AddField(
 		1, "actor", "string",
 	).AddField(
-		2, "attack", "string",
+		2, "action", "string",
 	))
 	parser.Rules = append(parser.Rules, rules.CreateBasicRegexpRule(
 		event.TypeNonMeleeDamage, `^(.+?) hit (.+?)\s+for (\d+) points? of non-melee damage\. \((.+)\)$`,
@@ -105,9 +105,9 @@ func prepareRules(parser *Parser) {
 	).AddField(
 		2, "target", "string",
 	).AddField(
-		3, "damage", "int",
+		3, "amount", "int",
 	).AddField(
-		4, "name", "string",
+		4, "action", "string",
 	))
 
 	parser.Rules = append(parser.Rules, rules.CreateBasicRegexpRule(
@@ -133,28 +133,25 @@ func prepareRules(parser *Parser) {
 	).AddField(
 		1, "amount", "money",
 	).AddField(
-		2, "vendor", "string",
+		2, "actor", "string",
 	).AddField(
-		3, "item", "string",
+		3, "action", "string",
 	))
 
 	parser.Rules = append(parser.Rules, rules.CreateBasicRegexpRule(
 		event.TypeLevelUp, `^You have gained a level! Welcome to level (\d+)!$`,
 	).AddField(
-		1, "level", "int",
-	).AddContextFunc(func(ctx *event.Context, data map[string]any) {
-		level, ok := data["level"].(int)
-		if ok {
-			ctx.CurrentLevel = level
-		}
+		1, "amount", "int",
+	).AddContextFunc(func(ctx *event.Context, e *event.Event) {
+		ctx.CurrentLevel = int(e.Amount)
 	}))
 
 	parser.Rules = append(parser.Rules, rules.CreateBasicRegexpRule(
 		event.TypeSkillUp, `^You have become better at (.+)! \((\d+)/(\d+)\)$`,
 	).AddField(
-		1, "skill", "string",
+		1, "action", "string",
 	).AddField(
-		2, "current", "int",
+		2, "amount", "int",
 	).AddField(
 		3, "maxvalue", "int",
 	))
@@ -162,23 +159,20 @@ func prepareRules(parser *Parser) {
 	parser.Rules = append(parser.Rules, rules.CreateBasicRegexpRule(
 		event.TypeSpellCast, `^You begin casting (.+)\.$`,
 	).AddField(
-		1, "spell", "string",
-	).AddContextFunc(func(ctx *event.Context, data map[string]any) {
-		spell, ok := data["spell"].(string)
-		if ok {
-			ctx.LastCastSpell = spell
-		}
+		1, "action", "string",
+	).AddContextFunc(func(ctx *event.Context, e *event.Event) {
+		ctx.LastCastSpell = e.Action
 	}))
 
 	parser.Rules = append(parser.Rules, rules.CreateBasicRegexpRule(
 		event.TypeSpellResistSelf, `^You resist the (.+) spell!$`,
 	).AddField(
-		1, "spell", "string",
+		1, "action", "string",
 	))
 	parser.Rules = append(parser.Rules, rules.CreateBasicRegexpRule(
 		event.TypeSpellResistTarget, `^Your target resisted the (.+) spell\.$`,
 	).AddField(
-		1, "spell", "string",
+		1, "action", "string",
 	))
 	parser.Rules = append(parser.Rules, rules.CreateBasicRegexpRule(
 		event.TypeSpellDidNotTakeHold, `^Your spell did not take hold\.$`,
@@ -197,21 +191,21 @@ func prepareRules(parser *Parser) {
 	parser.Rules = append(parser.Rules, rules.CreateBasicRegexpRule(
 		event.TypeFactionChange, `^Your faction standing with (.+) has been adjusted by (-?\d+)\.$`,
 	).AddField(
-		1, "faction", "string",
+		1, "action", "string",
 	).AddField(
-		2, "adjust", "int",
+		2, "amount", "int",
 	))
 
 	parser.Rules = append(parser.Rules, rules.CreateBasicRegexpRule(
 		event.TypeAAPointGain, `^You have gained an ability point!\s+You now have (\d+) ability points?\.$`,
 	).AddField(
-		1, "points", "int",
+		1, "amount", "int",
 	))
 
 	parser.Rules = append(parser.Rules, rules.CreateCriticalHitRule())
 
 	parser.Rules = append(parser.Rules, rules.CreateBasicRegexpRule(
 		event.TypeBowShotDamageMultiplier, `^Your bow shot did (double|triple) dmg\.$`,
-	).AddField(1, "multiplier", "string"))
+	).AddField(1, "action", "string"))
 
 }

@@ -30,10 +30,10 @@ func (r *CriticalHitRule) Parse(line string, ctx *event.Context) (bool, event.Ev
 	if actor != ctx.CharacterName {
 		return false, event.Empty()
 	}
-	damage, err := strconv.Atoi(matches[2])
+	damage, err := strconv.ParseInt(matches[2], 10, 64)
 	if err != nil {
 		return false, event.Empty()
 	}
 
-	return true, event.Create(event.TypeCriticalHit, map[string]any{"actor": actor, "damage": damage})
+	return true, event.Event{Type: event.TypeCriticalHit, Actor: actor, Amount: int64(damage)}
 }

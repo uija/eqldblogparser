@@ -1,6 +1,7 @@
 package tray
 
 import (
+	"database/sql"
 	"log"
 	"os"
 
@@ -10,6 +11,7 @@ import (
 )
 
 type Tray struct {
+	Db         *sql.DB
 	systemTray *systray.SystemTray
 }
 
@@ -32,13 +34,13 @@ func PrintZoneStats(events []event.Event) {
 	}
 }
 
-func Create() *Tray {
-	t := Tray{}
+func Create(db *sql.DB) *Tray {
+	t := Tray{Db: db}
 	t.systemTray = systray.New()
 	menu := systray.NewMenu()
 	menu.Add("Hello", func() { log.Println("Hello World") })
 	menu.Add("Parse", func() {
-		p := parser.Create()
+		p := parser.Create(t.Db)
 		go func() {
 			err := p.ParseFile("../testdata/eqlog_Tyara_thj.txt")
 			if err != nil {
